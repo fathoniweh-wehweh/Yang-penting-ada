@@ -1,133 +1,74 @@
 package id.ypa.app;
 
-import android.app.*;
+import android.app.Activity;
 import android.content.*;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.inputmethod.EditorInfo;
 import android.webkit.*;
 import android.widget.*;
-import java.io.ByteArrayInputStream;
-import java.util.*;
 
 public class MainActivity extends Activity {
-    private static final String[] IKLAN = {
-        "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com",
-        "google-analytics.com", "adnxs.com", "taboola.com", "outbrain.com", "criteo.com",
-        "popads.net", "popcash.net", "propellerads.com", "adsterra.com", "exoclick.com",
-        "amazon-adsystem.com", "scorecardresearch.com", "pubmatic.com", "rubiconproject.com"
+    // nama, alamat, mode: hp / desktop / chrome
+    private static final String[][] SITUS = {
+        {"YouTube", "https://studio.youtube.com", "chrome"},
+        {"Instagram", "https://www.instagram.com", "hp"},
+        {"TikTok", "https://www.tiktok.com/tiktokstudio/upload", "desktop"},
+        {"Facebook", "https://m.facebook.com", "hp"},
+        {"X", "https://x.com", "hp"},
+        {"ChatGPT", "https://chatgpt.com", "hp"},
+        {"Claude", "https://claude.ai", "hp"},
+        {"Gemini", "https://gemini.google.com", "chrome"},
+        {"Meta AI", "https://www.meta.ai", "hp"},
     };
-    private static final String BERANDA = "<meta name=viewport content='width=device-width'>"
-        + "<body style='font:22px sans-serif;text-align:center;line-height:2.4'>"
-        + "<a href='https://studio.youtube.com'>YouTube</a><br>"
-        + "<a href='https://www.instagram.com'>Instagram</a><br>"
-        + "<a href='https://www.tiktok.com'>TikTok</a><br>"
-        + "<a href='https://m.facebook.com'>Facebook</a><br>"
-        + "<a href='https://chatgpt.com'>ChatGPT</a><br>"
-        + "<a href='https://claude.ai'>Claude</a></body>";
-
-    private final ArrayList<WebView> tab = new ArrayList<>();
     private WebView web;
-    private FrameLayout isi;
-    private EditText alamat;
-    private volatile boolean blokir = true;
     private ValueCallback<Uri[]> pilihan;
+    private String uaHp;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout bar = new LinearLayout(this);
-
-        alamat = new EditText(this);
-        alamat.setSingleLine();
-        alamat.setHint("Alamat atau cari");
-        alamat.setImeOptions(EditorInfo.IME_ACTION_GO);
-        alamat.setOnEditorActionListener((v, a, e) -> {
-            String t = v.getText().toString().trim();
-            if (!t.isEmpty()) {
-                if (t.startsWith("http")) web.loadUrl(t);
-                else if (t.contains(".") && !t.contains(" ")) web.loadUrl("https://" + t);
-                else web.loadUrl("https://www.google.com/search?q=" + Uri.encode(t));
-            }
-            return true;
-        });
-        bar.addView(alamat, new LinearLayout.LayoutParams(0, -2, 1));
-
-        tombol(bar, "+").setOnClickListener(v -> tabBaru());
-        tombol(bar, "Tab").setOnClickListener(v -> daftarTab());
-        Button ad = tombol(bar, "AdBlock ON");
-        ad.setOnClickListener(v -> {
-            blokir = !blokir;
-            ad.setText(blokir ? "AdBlock ON" : "AdBlock OFF");
-            web.reload();
-        });
-        tombol(bar, "Salin").setOnClickListener(v -> {
-            String u = web.getUrl();
-            if (u == null || !u.startsWith("http")) return;
-            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
-                .setPrimaryClip(ClipData.newPlainText("link", u));
-            Toast.makeText(this, "Link disalin", Toast.LENGTH_SHORT).show();
-        });
-
-        root.addView(bar);
-        isi = new FrameLayout(this);
-        root.addView(isi, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(root);
-        tabBaru();
-    }
-
-    private Button tombol(LinearLayout bar, String teks) {
-        Button t = new Button(this);
-        t.setText(teks);
-        t.setAllCaps(false);
-        t.setMinWidth(0);
-        t.setMinimumWidth(0);
-        bar.addView(t, new LinearLayout.LayoutParams(-2, -2));
-        return t;
-    }
-
-    private void tabBaru() {
-        if (tab.size() >= 4) {
-            Toast.makeText(this, "Maksimal 4 tab agar hemat RAM", Toast.LENGTH_SHORT).show();
-            return;
+        LinearLayout menu = new LinearLayout(this);
+        for (String[] s : SITUS) {
+            Button t = new Button(this);
+            t.setText(s[0]);
+            t.setAllCaps(false);
+            t.setOnClickListener(v -> buka(s));
+            menu.addView(t);
         }
-        WebView w = new WebView(this);
-        w.getSettings().setJavaScriptEnabled(true);
-        w.getSettings().setDomStorageEnabled(true);
-        w.getSettings().setBuiltInZoomControls(true);
-        w.getSettings().setDisplayZoomControls(false);
-        w.setWebViewClient(new WebViewClient() {
+        HorizontalScrollView geser = new HorizontalScrollView(this);
+        geser.addView(menu);
+        root.addView(geser);
+
+        web = new WebView(this);
+        root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+
+        WebSettings w = web.getSettings();
+        w.setJavaScriptEnabled(true);
+        w.setDomStorageEnabled(true);
+        w.setBuiltInZoomControls(true);
+        w.setDisplayZoomControls(false);
+        uaHp = w.getUserAgentString();
+
+        web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                String s = r.getUrl().getScheme();
-                return !"https".equals(s) && !"http".equals(s);
-            }
-            @Override
-            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                String h = r.getUrl().getHost();
-                if (blokir && !r.isForMainFrame() && h != null) {
-                    for (String d : IKLAN) {
-                        if (h.equals(d) || h.endsWith("." + d))
-                            return new WebResourceResponse("text/plain", "utf-8",
-                                new ByteArrayInputStream(new byte[0]));
-                    }
-                }
-                return null;
-            }
-            @Override
-            public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
-                if (v == web) tulisAlamat(url);
+                // abaikan tautan yang memaksa buka aplikasi asli
+                String skema = r.getUrl().getScheme();
+                return !"https".equals(skema) && !"http".equals(skema);
             }
         });
-        w.setWebChromeClient(new WebChromeClient() {
+        web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (pilihan != null) pilihan.onReceiveValue(null);
                 pilihan = cb;
+                Intent i = p.createIntent();
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 try {
-                    startActivityForResult(p.createIntent(), 1);
+                    startActivityForResult(i, 1);
                 } catch (ActivityNotFoundException e) {
                     pilihan = null;
                     return false;
@@ -135,47 +76,39 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        tab.add(w);
-        tampil(w);
-        w.loadDataWithBaseURL(null, BERANDA, "text/html", "utf-8", null);
+        buka(SITUS[1]);
     }
 
-    private void tulisAlamat(String url) {
-        alamat.setText(url != null && url.startsWith("http") ? url : "");
-    }
-
-    private void tampil(WebView w) {
-        if (web != null) web.onPause();
-        web = w;
-        web.onResume();
-        isi.removeAllViews();
-        isi.addView(web);
-        tulisAlamat(web.getUrl());
-    }
-
-    private void daftarTab() {
-        String[] nama = new String[tab.size()];
-        for (int i = 0; i < nama.length; i++) {
-            String j = tab.get(i).getTitle();
-            nama[i] = (i + 1) + ". " + (j == null || j.isEmpty() || j.startsWith("about:") ? "Beranda" : j);
+    private void buka(String[] s) {
+        if (s[2].equals("chrome")) {
+            // login Google ditolak di WebView, jadi dibuka di browser
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(s[1])));
+            } catch (ActivityNotFoundException e) {
+                Toast.makeText(this, "Browser tidak ditemukan", Toast.LENGTH_SHORT).show();
+            }
+            return;
         }
-        new AlertDialog.Builder(this)
-            .setItems(nama, (d, i) -> tampil(tab.get(i)))
-            .setNegativeButton("Tutup tab ini", (d, i) -> {
-                WebView lama = web;
-                tab.remove(lama);
-                isi.removeAllViews();
-                lama.destroy();
-                web = null;
-                if (tab.isEmpty()) tabBaru(); else tampil(tab.get(tab.size() - 1));
-            })
-            .show();
+        boolean desktop = s[2].equals("desktop");
+        WebSettings w = web.getSettings();
+        w.setUserAgentString(desktop
+            ? uaHp.replaceFirst("\\(.*?\\)", "(X11; Linux x86_64)").replace("Mobile ", "").replace("Version/4.0 ", "")
+            : uaHp);
+        w.setUseWideViewPort(true);
+        w.setLoadWithOverviewMode(desktop);
+        web.loadUrl(s[1]);
     }
 
     @Override
     protected void onActivityResult(int kode, int hasil, Intent data) {
         if (kode != 1 || pilihan == null) return;
-        pilihan.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(hasil, data));
+        Uri[] uri = WebChromeClient.FileChooserParams.parseResult(hasil, data);
+        if (hasil == RESULT_OK && data != null && data.getClipData() != null) {
+            ClipData c = data.getClipData();
+            uri = new Uri[c.getItemCount()];
+            for (int i = 0; i < uri.length; i++) uri[i] = c.getItemAt(i).getUri();
+        }
+        pilihan.onReceiveValue(uri);
         pilihan = null;
     }
 
