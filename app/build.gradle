@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'id.ypa.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'id.ypa.app'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+}
