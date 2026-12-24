@@ -3,7 +3,7 @@ android {
     namespace 'id.ypa.app'
     compileSdk 34
     defaultConfig {
-        applicationId 'id.ypa.app'
+        applicationId 'id.ypa.browser'
         minSdk 26
         targetSdk 34
         versionCode 1
