@@ -6,7 +6,25 @@ android {
         applicationId 'id.ypa.app'
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName '2.0'
+        versionCode 100 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
+        versionName '2.2'
+    }
+
+    // kunci tetap dari GitHub Secrets, supaya update tidak perlu uninstall
+    def kunciB64 = System.getenv('KEYSTORE_BASE64')
+    if (kunciB64) {
+        def berkas = file("$buildDir/kunci.jks")
+        berkas.parentFile.mkdirs()
+        berkas.bytes = kunciB64.trim().decodeBase64()
+        signingConfigs {
+            debug {
+                storeFile berkas
+                storePassword System.getenv('KEYSTORE_PASS')
+                keyAlias 'upload'
+                keyPassword System.getenv('KEYSTORE_PASS')
+            }
+        }
+    } else if (System.getenv('CI')) {
+        throw new GradleException('Secret KEYSTORE_BASE64 belum terpasang')
     }
 }

@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
     private static final String[][] SITUS = {
         {"Media sosial", "YouTube", "https://m.youtube.com", "#E53935", "hp"},
         {"Media sosial", "Instagram", "https://www.instagram.com", "#C13584", "hp"},
-        {"Media sosial", "TikTok", "https://www.tiktok.com", "#222222", "hp"},
+        {"Media sosial", "TikTok", "https://www.tiktok.com/foryou", "#222222", "desktop"},
         {"Media sosial", "Facebook", "https://m.facebook.com", "#1877F2", "hp"},
         {"Media sosial", "X", "https://x.com", "#222222", "hp"},
         {"Kreator", "YT Studio", "https://studio.youtube.com", "#B71C1C", "chrome"},
@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
         {"Email & file", "Outlook", "https://outlook.live.com", "#0F6CBD", "hp"},
     };
 
-    // satu WebView per situs, supaya halaman tidak hilang saat pindah
+    // hanya satu halaman web yang hidup, supaya HP tidak cepat panas
     private final Map<String, WebView> tab = new HashMap<>();
     private WebView web;
     private FrameLayout isi, layarPenuh;
@@ -116,6 +116,7 @@ public class MainActivity extends Activity {
         if (s[4].equals("chrome")) { diChrome(s[2]); return; }
         WebView w = tab.get(s[1]);
         if (w == null) {
+            tutupWeb();
             w = buatWeb(s[4].equals("desktop"));
             tab.put(s[1], w);
             isi.addView(w);
@@ -132,7 +133,25 @@ public class MainActivity extends Activity {
         muat.setVisibility(View.INVISIBLE);
     }
 
-    private void keBeranda() { tampilkan(beranda, "Upload Hub"); }
+    private void keBeranda() {
+        tutupWeb();
+        tampilkan(beranda, "Upload Hub");
+    }
+
+    // tutup halaman lama: video berhenti, memori lega, login tetap tersimpan
+    private void tutupWeb() {
+        if (tutupVideo != null) tutupVideo.onCustomViewHidden();
+        layarPenuh.removeAllViews();
+        layarPenuh.setVisibility(View.GONE);
+        tutupVideo = null;
+        for (WebView w : tab.values()) {
+            isi.removeView(w);
+            w.clearCache(true);
+            w.destroy();
+        }
+        tab.clear();
+        web = null;
+    }
 
     // Custom Tab: Chrome tampil di dalam aplikasi, login Google diterima
     private void diChrome(String alamat) {
@@ -280,8 +299,15 @@ public class MainActivity extends Activity {
     private void pesan(String t) { Toast.makeText(this, t, Toast.LENGTH_SHORT).show(); }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        if (web != null) web.onPause();
         CookieManager.getInstance().flush();
     }
 
